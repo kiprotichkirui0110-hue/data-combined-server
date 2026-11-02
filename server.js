@@ -12,7 +12,8 @@ const TelegramBot = require('node-telegram-bot-api');
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(express.static('build'));
+const path = require('path');
+app.use(express.static(path.join(__dirname, 'dist')));
 
 // ─── CONFIG ───
 const PORT = process.env.PORT || 3001;
@@ -82,20 +83,9 @@ const sortUsers = () => {
   sorted.forEach((v, k) => users.set(k, v));
 };
 
-// ─── DB Models ───
-const userSchema = new mongoose.Schema({
-  userId: { type: String, unique: true },
-  name: String, chatId: String, source: String,
-  expiresAt: Date, warned: Boolean, paid: Boolean,
-  createdAt: { type: Date, default: Date.now },
-});
-const UserModel = mongoose.model('User', userSchema);
-
-const stateSchema = new mongoose.Schema({
-  key: { type: String, unique: true },
-  value: mongoose.Schema.Types.Mixed,
-});
-const StateModel = mongoose.model('State', stateSchema);
+// ─── DB Models (external) ───
+const UserModel = require('./models/DrcUser');
+const StateModel = require('./models/DrcState');
 
 const connectDB = async () => {
   try {
@@ -593,6 +583,17 @@ const runExpiryCheck = async () => {
     }
   }
 };
+
+// ─── Health check ───
+app.get('/api/health', (req, res) => {
+  res.json({ success: true, status: 'ok', users: users.size, timestamp: Date.now() });
+});
+
+// ─── SPA fallback (serve index.html for non-API routes) ───
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ success: false, message: 'Not found' });
+  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
 
 // ============================================
 // 404 / ERROR
