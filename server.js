@@ -46,6 +46,7 @@ const sanitize = (s) => String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', 
 // ─── Helpers ───
 const isAdmin = (chatId) => ADMIN_CHAT_ID && String(chatId) === String(ADMIN_CHAT_ID);
 const userLink = (id) => ROOT_URL ? `${ROOT_URL}/${id}` : `(set ROOT_LINK)/${id}`;
+const userLinkHidden = (id) => ROOT_URL ? `<a href="${ROOT_URL}/${id}">Open Your Panel</a>` : `(set ROOT_LINK)/${id}`;
 const getUsername = (from) => {
   if (!from) return 'Unknown';
   const full = `${from.first_name || ''}${from.last_name ? ' ' + from.last_name : ''}`.trim();
@@ -333,7 +334,7 @@ const handleCallback = async (query) => {
       }
       const un = getUsername(query.from);
       pendingPayments.set(chatId, { chatId, username: un, claimedAt: Date.now() });
-      try { await bot.editMessageText(`⏳ <b>Payment Claim Received</b>\n\nSent to admin for verification. Please wait.`, { chat_id: chatId, message_id: msgId, parse_mode: 'HTML' }); } catch (_) {}
+      try { await bot.editMessageText(`⏳ <b>Payment Claim Received</b>\n\n🆔 Your ID: <code>${chatId}</code>\n\nSent to admin for verification. Please wait.`, { chat_id: chatId, message_id: msgId, parse_mode: 'HTML' }); } catch (_) {}
       if (ADMIN_CHAT_ID) {
         await sendTg(ADMIN_CHAT_ID,
           `💰 <b>New Registration</b>\n\n👤 ${sanitize(un)}\n🆔 <code>${chatId}</code>\n💳 $${PAYMENT_AMOUNT}`,
@@ -368,7 +369,7 @@ const handleCallback = async (query) => {
         });
         sortUsers();
         await sendTg(targetChatId,
-          `🎉 <b>Approved!</b>\n\n🔗 <code>${userLink(slotId)}</code>\n📅 Expires: ${fmtDateShort(expiresAt)}\n\n/mylink  /expiry  /renew`
+          `🎉 <b>Approved!</b>\n\n🔗 ${userLinkHidden(slotId)}\n📅 Expires: ${fmtDateShort(expiresAt)}\n\n/mylink  /expiry  /renew`
         );
         try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch (_) {}
         await bot.answerCallbackQuery(query.id, { text: `✅ Approved ${slotId}` });
@@ -415,7 +416,7 @@ const handleCallback = async (query) => {
       u.paid = true;
       await saveUserToDB(u);
       await sendTg(u.chatId,
-        `🎉 <b>Renewed!</b>\n\n🔗 <code>${userLink(userId)}</code>\n📅 Expires: ${fmtDateShort(u.expiresAt)}\n\n/mylink  /expiry  /renew`
+        `🎉 <b>Renewed!</b>\n\n🔗 ${userLinkHidden(userId)}\n📅 Expires: ${fmtDateShort(u.expiresAt)}\n\n/mylink  /expiry  /renew`
       );
       try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch (_) {}
       await bot.answerCallbackQuery(query.id, { text: `✅ Renewed ${userId}` });
@@ -578,7 +579,7 @@ const initBot = async () => {
           await sendTg(chatId,
             `🇨🇩 <b>DRC Unified (Airtel + MaxIt)</b>\n\n` +
             `✅ Active\n` +
-            `🔗 <code>${userLink(existingUser.id)}</code>\n` +
+            `🔗 ${userLinkHidden(existingUser.id)}\n` +
             `📅 ${existingUser.expiresAt ? `${fmtDateShort(existingUser.expiresAt)} (${daysLeft})` : 'Permanent'}\n\n` +
             `/mylink  /expiry  /renew`
           );
@@ -611,7 +612,7 @@ const initBot = async () => {
     if (text === '/mylink') {
       const u = [...users.values()].find(u => String(u.chatId) === chatId);
       if (!u) { await sendTg(chatId, `❌ Not registered. Send /start`); return; }
-      await sendTg(chatId, `🔗 <code>${userLink(u.id)}</code>`);
+      await sendTg(chatId, `🔗 ${userLinkHidden(u.id)}`);
       return;
     }
 
