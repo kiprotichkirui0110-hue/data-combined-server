@@ -105,8 +105,8 @@ const sortUsers = () => {
 };
 
 // ─── DB Models (external) ───
-const UserModel = require('./models/DrcUser');
-const StateModel = require('./models/DrcState');
+const UserModel = require('./models/drcuser');
+const StateModel = require('./models/drcstate');
 
 // connectDB imported from ./db
 
