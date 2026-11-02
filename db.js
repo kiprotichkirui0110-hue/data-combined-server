@@ -7,9 +7,9 @@ let shuttingDown = false;
 const markShutdown = () => { shuttingDown = true; };
 
 const connectDB = async () => {
-  const uri = process.env.MONGO_URI;
+  const uri = process.env.MONGODB_URI;
   if (!uri) {
-    console.error('[ERROR] MONGO_URI not set — database disabled');
+    console.error('[ERROR] MONGODB_URI not set — database disabled');
     return;
   }
   try {
