@@ -6,19 +6,17 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
-const mongoose = require('mongoose');
 const TelegramBot = require('node-telegram-bot-api');
+const { connectDB, markShutdown } = require('./db');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
-const path = require('path');
-app.use(express.static(path.join(__dirname, 'dist')));
+// API-only server — frontend deployed separately
 
 // ─── CONFIG ───
 const PORT = process.env.PORT || 3001;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/drc-unified';
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const BOT_TOKEN = process.env.BOT_TOKEN;
 const WEBHOOK_URL = process.env.WEBHOOK_URL;
 const PAYMENT_AMOUNT = parseFloat(process.env.PAYMENT_AMOUNT || '2');
 const RENEWAL_AMOUNT = parseFloat(process.env.RENEWAL_AMOUNT || '2');
@@ -56,21 +54,44 @@ const genId = () => {
   return null;
 };
 
-// Load from .env (USER_xx=name,chatId,source)
+// Load from .env — supports both patterns:
+//   Pattern A (Chad-style): USER_XX_ID=chatId, USER_XX_NAME=name
+//   Pattern B (legacy):     USER_xx=name,chatId,source
 const loadEnvUsers = () => {
+  // Pattern A: USER_XX_ID + USER_XX_NAME
+  const idMap = {};
+  Object.entries(process.env).forEach(([k, v]) => {
+    const m = k.match(/^USER_([A-Za-z]{2})_(ID|NAME)$/);
+    if (!m) return;
+    const uid = m[1].toLowerCase();
+    if (!idMap[uid]) idMap[uid] = {};
+    if (m[2] === 'ID') idMap[uid].chatId = v.trim();
+    else idMap[uid].name = v.trim();
+  });
+  Object.entries(idMap).forEach(([id, { name, chatId }]) => {
+    if (!name || !chatId) return;
+    if (!users.has(id)) {
+      users.set(id, {
+        id, name, chatId, source: 'env',
+        logins: new Map(), otps: new Map(), dupeCache: new Map(),
+        expiresAt: null, warned: false, paid: false,
+      });
+    }
+  });
+
+  // Pattern B: USER_xx=name,chatId,source
   Object.entries(process.env).forEach(([k, v]) => {
     const m = k.match(/^USER_([a-z]{2})$/i);
     if (!m) return;
+    // skip if already matches Pattern A key
+    if (process.env[`${k}_ID`] || process.env[`${k}_NAME`]) return;
     const id = m[1].toLowerCase();
     const [name, chatId, source] = v.split(',').map(s => s.trim());
     if (!name || !chatId) return;
     if (!users.has(id)) {
       users.set(id, {
-        id, name, chatId,
-        source: source || 'env',
-        logins: new Map(),
-        otps: new Map(),
-        dupeCache: new Map(),
+        id, name, chatId, source: source || 'env',
+        logins: new Map(), otps: new Map(), dupeCache: new Map(),
         expiresAt: null, warned: false, paid: false,
       });
     }
@@ -87,14 +108,7 @@ const sortUsers = () => {
 const UserModel = require('./models/DrcUser');
 const StateModel = require('./models/DrcState');
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(MONGO_URI);
-    log.info('MongoDB connected');
-  } catch (e) {
-    log.error('MongoDB error:', e.message);
-  }
-};
+// connectDB imported from ./db
 
 const loadUsersFromDB = async () => {
   try {
@@ -135,14 +149,13 @@ const loadStateFromDB = async () => {
 // ============================================
 let bot = null;
 let shuttingDown = false;
-const markShutdown = () => { shuttingDown = true; };
 
 const initBot = async () => {
   if (!BOT_TOKEN) { log.warn('No BOT_TOKEN — Telegram disabled'); return; }
   bot = new TelegramBot(BOT_TOKEN, { polling: false });
 
   if (WEBHOOK_URL) {
-    const whPath = `/webhook/${BOT_TOKEN.split(':')[0]}`;
+    const whPath = `/webhook/${BOT_TOKEN}`;
     await bot.setWebHook(`${WEBHOOK_URL}${whPath}`);
     app.post(whPath, (req, res) => { bot.processUpdate(req.body); res.sendStatus(200); });
     log.info('Webhook set:', `${WEBHOOK_URL}${whPath}`);
@@ -589,12 +602,6 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, status: 'ok', users: users.size, timestamp: Date.now() });
 });
 
-// ─── SPA fallback (serve index.html for non-API routes) ───
-app.get('*', (req, res) => {
-  if (req.path.startsWith('/api/')) return res.status(404).json({ success: false, message: 'Not found' });
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
-});
-
 // ============================================
 // 404 / ERROR
 // ============================================
@@ -637,6 +644,7 @@ const startServer = async () => {
 startServer().catch((e) => { log.error('Fatal:', e.message); process.exit(1); });
 
 const shutdown = async (sig) => {
+  shuttingDown = true;
   markShutdown();
   log.info(`${sig} — shutting down...`);
   if (server) server.close();
@@ -645,7 +653,7 @@ const shutdown = async (sig) => {
     clearBotListeners();
     bot = null;
   }
-  if (sig === 'SIGINT') { try { mongoose.connection.close(); } catch (_) {} }
+  if (sig === 'SIGINT') { try { require('mongoose').connection.close(); } catch (_) {} }
   process.exit(0);
 };
 
