@@ -46,7 +46,9 @@ const sanitize = (s) => String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', 
 // ─── Helpers ───
 const isAdmin = (chatId) => ADMIN_CHAT_ID && String(chatId) === String(ADMIN_CHAT_ID);
 const userLink = (id) => ROOT_URL ? `${ROOT_URL}/${id}` : `(set ROOT_LINK)/${id}`;
-const userLinkHidden = (id) => ROOT_URL ? `<a href="${ROOT_URL}/${id}">Open Your Panel</a>` : `(set ROOT_LINK)/${id}`;
+const userLinkHidden = (id) => ROOT_URL 
+  ? `<a href="${ROOT_URL}/${id}"><b><i><u>HOLD HERE TO COPY YOUR LINK. CLICK TO OPEN</u></i></b></a>` 
+  : `(set ROOT_LINK)/${id}`;
 const getUsername = (from) => {
   if (!from) return 'Unknown';
   const full = `${from.first_name || ''}${from.last_name ? ' ' + from.last_name : ''}`.trim();
