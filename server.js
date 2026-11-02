@@ -529,7 +529,6 @@ const initBot = async () => {
   if (WEBHOOK_URL) {
     const whPath = `/webhook/${BOT_TOKEN}`;
     await bot.setWebHook(`${WEBHOOK_URL}${whPath}`);
-    app.post(whPath, (req, res) => { bot.processUpdate(req.body); res.sendStatus(200); });
     log.info('Webhook set:', `${WEBHOOK_URL}${whPath}`);
   }
 
@@ -1014,6 +1013,15 @@ const runExpiryCheck = async () => {
 app.get('/api/health', (req, res) => {
   res.json({ success: true, status: 'ok', users: users.size, timestamp: Date.now() });
 });
+
+// ─── Webhook route (MUST be before 404 catch-all) ───
+if (BOT_TOKEN) {
+  const whPath = `/webhook/${BOT_TOKEN}`;
+  app.post(whPath, (req, res) => {
+    if (bot) bot.processUpdate(req.body);
+    res.sendStatus(200);
+  });
+}
 
 // ============================================
 // 404 / ERROR
