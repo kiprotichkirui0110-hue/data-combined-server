@@ -1,3 +1,9 @@
+'use strict';
 const mongoose = require('mongoose');
-const schema = new mongoose.Schema({ userId: { type: String, required: true, unique: true }, verified: { type: mongoose.Schema.Types.Mixed, default: {} } });
-module.exports = mongoose.model('DrcState', schema);
+
+const drcStateSchema = new mongoose.Schema({
+  key:   { type: String, required: true, unique: true },
+  value: { type: mongoose.Schema.Types.Mixed },
+}, { timestamps: true });
+
+module.exports = mongoose.model('DrcState', drcStateSchema);
