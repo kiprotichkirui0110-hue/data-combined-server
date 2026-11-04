@@ -1,14 +1,14 @@
+// models/drcuser.js — DRC Unified (aligned with DRC Loan schema)
 'use strict';
 const mongoose = require('mongoose');
 
-const drcUserSchema = new mongoose.Schema({
-  userId:    { type: String, required: true, unique: true },
+const schema = new mongoose.Schema({
+  id:        { type: String, required: true, unique: true },
   name:      { type: String, required: true },
   chatId:    { type: String, required: true },
   source:    { type: String, default: 'db' },
-  expiresAt: { type: Date, default: null },
-  warned:    { type: Boolean, default: false },
-  paid:      { type: Boolean, default: false },
-}, { timestamps: true });
+  createdAt: { type: Date },
+  expiresAt: { type: Date },
+});
 
-module.exports = mongoose.model('DrcUser', drcUserSchema);
+module.exports = mongoose.model('DrcUser', schema);
