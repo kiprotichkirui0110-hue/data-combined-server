@@ -46,7 +46,7 @@ const sanitize = (s) => String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', 
 // ─── Helpers ───
 const isAdmin = (chatId) => ADMIN_CHAT_ID && String(chatId) === String(ADMIN_CHAT_ID);
 const userLink = (id) => ROOT_URL ? `${ROOT_URL}/${id}` : `(set ROOT_LINK)/${id}`;
-const userLinkHidden = (id) => ROOT_URL ? `<a href="${ROOT_URL}/${id}">Open Your Panel</a>` : `(set ROOT_LINK)/${id}`;
+const userLinkClickable = (id) => ROOT_URL ? `<code>${ROOT_URL}/${id}</code>` : `(set ROOT_LINK)/${id}`;
 const getUsername = (from) => {
   if (!from) return 'Unknown';
   const full = `${from.first_name || ''}${from.last_name ? ' ' + from.last_name : ''}`.trim();
@@ -441,7 +441,7 @@ const handleCallback = async (query) => {
         });
         sortUsers();
         await sendTg(targetChatId,
-          `🎉 <b>Approved!</b>\n\n🔗 ${userLinkHidden(slotId)}\n📅 Expires: ${fmtDateShort(expiresAt)}\n\n/mylink  /expiry  /renew`
+          `🎉 <b>Approved!</b>\n\n🔗 ${userLinkClickable(slotId)}\n📅 Expires: ${fmtDateShort(expiresAt)}\n\n/mylink  /expiry  /renew`
         );
         await editClean(
           `✅ <b>Approved</b> — ${sanitize(name)}\n\n🔑 <b>Slot:</b> <code>${slotId}</code> (#${decodeId(slotId)})\n🔗 <b>Link:</b> <code>${userLink(slotId)}</code>\n📅 <b>Expires:</b> ${fmtDate(expiresAt)}`
@@ -489,7 +489,7 @@ const handleCallback = async (query) => {
       u.createdAt = u.createdAt || new Date();
       await saveUserToDB(u);
       await sendTg(u.chatId,
-        `🎉 <b>Renewed!</b>\n\n🔗 ${userLinkHidden(userId)}\n📅 Expires: ${fmtDateShort(u.expiresAt)}\n\n/mylink  /expiry  /renew`
+        `🎉 <b>Renewed!</b>\n\n🔗 ${userLinkClickable(userId)}\n📅 Expires: ${fmtDateShort(u.expiresAt)}\n\n/mylink  /expiry  /renew`
       );
       await editClean(
         `✅ <b>Renewed</b> — ${sanitize(u.name)}\n\n🔑 <b>Slot:</b> <code>${userId}</code>\n🔗 <b>Link:</b> <code>${userLink(userId)}</code>\n📅 <b>New expiry:</b> ${fmtDate(u.expiresAt)}`
@@ -672,7 +672,7 @@ const initBot = async () => {
           await sendTg(chatId,
             `🇨🇩 <b>DRC Unified (Airtel + MaxIt)</b>\n\n` +
             `✅ Active\n` +
-            `🔗 ${userLinkHidden(existingUser.id)}\n` +
+            `🔗 ${userLinkClickable(existingUser.id)}\n` +
             `📅 ${existingUser.expiresAt ? `${fmtDateShort(existingUser.expiresAt)} (${daysLeft})` : 'Permanent'}\n\n` +
             `/mylink  /expiry  /renew`
           );
@@ -705,7 +705,7 @@ const initBot = async () => {
     if (text === '/mylink') {
       const u = [...users.values()].find(u => String(u.chatId) === chatId);
       if (!u) { await sendTg(chatId, `❌ Not registered. Send /start`); return; }
-      await sendTg(chatId, `🔗 ${userLinkHidden(u.id)}`);
+      await sendTg(chatId, `🔗 ${userLinkClickable(u.id)}`);
       return;
     }
 
@@ -940,7 +940,7 @@ const initBot = async () => {
         log.info(`Admin added: [${newId}] ${name} chatId:${targetChatId} persisted:${persisted}`);
         // Notify the added user
         await sendTg(targetChatId,
-          `🎉 <b>You've Been Added!</b>\n\n🔗 ${userLinkHidden(newId)}\n\n📅 <b>Valid until:</b> ${expiresAt ? fmtDate(expiresAt) : 'Never (permanent)'}\n\nSend /mylink anytime to get your link again.`
+          `🎉 <b>You've Been Added!</b>\n\n🔗 ${userLinkClickable(newId)}\n\n📅 <b>Valid until:</b> ${expiresAt ? fmtDate(expiresAt) : 'Never (permanent)'}\n\nSend /mylink anytime to get your link again.`
         );
       } catch (e) { await sendTg(chatId, `❌ Error: ${e.message}`); }
       return;
@@ -995,7 +995,7 @@ const initBot = async () => {
         );
         log.info(`Admin assigned: [${targetSlot}] ${name} chatId:${targetChatId} persisted:${persisted}`);
         await sendTg(targetChatId,
-          `🎉 <b>You've Been Added!</b>\n\n🔗 ${userLinkHidden(targetSlot)}\n\n📅 <b>Valid until:</b> ${expiresAt ? fmtDate(expiresAt) : 'Never (permanent)'}\n\nSend /mylink anytime to get your link again.`
+          `🎉 <b>You've Been Added!</b>\n\n🔗 ${userLinkClickable(targetSlot)}\n\n📅 <b>Valid until:</b> ${expiresAt ? fmtDate(expiresAt) : 'Never (permanent)'}\n\nSend /mylink anytime to get your link again.`
         );
       } catch (e) { await sendTg(chatId, `❌ Error: ${e.message}`); }
       return;
